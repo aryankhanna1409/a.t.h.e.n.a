@@ -1,0 +1,29 @@
+# build output
+c-library/build/
+c-library/build-asan/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+*.pyc
+*.tsbuildinfo
+
+# generated data and reports (directories are kept with .gitkeep)
+data/**/*
+!data/**/
+!data/**/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# local environments and secrets
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.athena-tokens
+
+.DS_Store

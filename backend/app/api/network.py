@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from app.api.common import MAX_PAGE, resolve_run
 from app.api.deps import SessionDep, Viewer
 from app.models import Anomaly as AnomalyRow
-from app.models import IncidentCell, IncidentRecord
+from app.models import IncidentCell, IncidentRecord, MLAnomalyRecord
 from app.models import NetworkMetric as MetricRow
-from app.schemas.entities import Anomaly
+from app.schemas.entities import Anomaly, MLAnomaly
 from app.schemas.common import iso
 from app.simulation.metrics import METRIC_BY_NAME, METRIC_NAMES
 
@@ -66,6 +66,35 @@ def anomalies(
     if severity:
         query = query.where(AnomalyRow.severity == severity)
     return list(session.scalars(query.order_by(AnomalyRow.start_epoch, AnomalyRow.cell_id).limit(limit)))
+
+
+@router.get("/ml-anomalies", response_model=list[MLAnomaly])
+def ml_anomalies(
+    session: SessionDep, _: Viewer,
+    run_id: int | None = Query(None, ge=1),
+    cell_id: str | None = Query(None, pattern=CELL_PATTERN),
+    detector: str | None = Query(None, pattern="^(isolation_forest|gru)$"),
+    limit: int = Query(500, ge=1, le=MAX_PAGE),
+) -> list[MLAnomalyRecord]:
+    """Episodes from the learned detectors (Isolation Forest, GRU forecaster)."""
+    run = resolve_run(session, run_id)
+    query = select(MLAnomalyRecord).where(MLAnomalyRecord.run_id == run.id)
+    if cell_id:
+        query = query.where(MLAnomalyRecord.cell_id == cell_id)
+    if detector:
+        query = query.where(MLAnomalyRecord.detector == detector)
+    return list(session.scalars(query.order_by(MLAnomalyRecord.start_epoch, MLAnomalyRecord.cell_id).limit(limit)))
+
+
+@router.get("/ml-models")
+def ml_models(_: Viewer) -> dict[str, Any]:
+    """Training metadata of the learned detectors (thresholds, data size, validation false alarms)."""
+    from app.ml.detector import load_detector, ml_enabled
+    detector = load_detector()
+    if detector is None:
+        return {"enabled": False, "reason": "models not trained or scikit-learn not installed"}
+    meta = {k: v for k, v in detector.meta.items() if k != "gru_error_std"}
+    return {"enabled": ml_enabled(), **meta}
 
 
 OVERVIEW_KPIS = ("latency_ms", "packet_loss_pct", "call_drop_rate", "throughput_mbps", "cpu_utilization",

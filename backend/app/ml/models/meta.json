@@ -1,0 +1,65 @@
+{
+  "trained_at": "2026-11-24T16:44:07Z",
+  "features": [
+    "throughput_mbps",
+    "latency_ms",
+    "packet_loss_pct",
+    "jitter_ms",
+    "rssi_dbm",
+    "rsrp_dbm",
+    "rsrq_db",
+    "sinr_db",
+    "handover_success_rate",
+    "handover_failure_rate",
+    "call_setup_success_rate",
+    "call_drop_rate",
+    "retransmission_rate",
+    "cpu_utilization",
+    "memory_utilization",
+    "active_users",
+    "bandwidth_utilization"
+  ],
+  "training": {
+    "train_seeds": [
+      1000,
+      1039
+    ],
+    "validation_seeds": [
+      5000,
+      5014
+    ],
+    "cell_series": 480,
+    "cell_minutes": 172800,
+    "gru_hidden": 32,
+    "gru_epochs": 12,
+    "gru_window": 30,
+    "iforest_trees": 200,
+    "threshold_percentile": 99.9
+  },
+  "iforest_threshold": 0.5479570528004079,
+  "gru_threshold": 1.913816636599867,
+  "gru_error_std": [
+    0.7850353732071218,
+    0.807298364934282,
+    0.9688970826362496,
+    0.9543923942817782,
+    0.7941502334343908,
+    0.7902011526215276,
+    0.7942727404481054,
+    0.8015442880327347,
+    0.7916772660141388,
+    0.7917358534013801,
+    0.7917895882260152,
+    0.97106459495513,
+    0.9481713442244116,
+    0.7842512828614877,
+    0.7925077792562202,
+    0.7779457983420872,
+    0.7851597261828744
+  ],
+  "validation_false_alarm_episodes": {
+    "isolation_forest": 1,
+    "gru": 0
+  },
+  "validation_cell_hours": 900.0
+}

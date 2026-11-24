@@ -47,6 +47,9 @@ DESCRIPTIONS = {
     "modify_dependency": "Upgrade a pinned dependency in the sandbox (needs approval).",
     "restart_service": "Restart a gateway service (needs approval; not modelled).",
     "rollback_deployment": "Roll back a deployment (HIGH_RISK, simulated).",
+    "block_attack_sources": "Block the IPs attacking the incident's cells at the gateway edge "
+                            "(needs approval, simulated).",
+    "revert_config_change": "Revert the configuration change that preceded the incident (needs approval, simulated).",
 }
 
 TOOL_PHASE = {
@@ -55,6 +58,7 @@ TOOL_PHASE = {
     "inspect_git_diff": "ANALYZE", "inspect_dependencies": "ANALYZE", "inspect_container": "ANALYZE",
     "request_rca": "ANALYZE", "generate_patch": "PLAN", "apply_patch": "ACT",
     "modify_dependency": "ACT", "restart_service": "ACT", "rollback_deployment": "ACT",
+    "block_attack_sources": "ACT", "revert_config_change": "ACT",
     "run_tests": "VERIFY", "run_linter": "VERIFY", "close_incident": "CLOSE", "generate_report": "CLOSE",
 }
 

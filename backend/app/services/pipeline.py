@@ -30,11 +30,15 @@ from app.models import (
     IncidentCell,
     IncidentEventRecord,
     IncidentRecord,
+    MLAnomalyRecord,
     NetworkMetric,
     OperationalEventRecord,
     PipelineRun,
 )
+from app.ml.detector import MLAnomaly, corroborate, load_detector, ml_enabled
 from app.simulation import Scenario, seeded_memory_leak_scenario, simulate
+from app.simulation.catalog import CATALOG
+from app.simulation.catalog import build as build_scenario
 from app.simulation.cdr import generate_cdrs, write_cdr_csv
 from app.simulation.scenario import SimulationResult
 from call_analyzer import CallAnalysisResult, analyze_call_log
@@ -44,7 +48,7 @@ _INCIDENT_ID = re.compile(r"^INC-(\d{4})-(\d+)$")
 
 @dataclass(frozen=True)
 class PipelineParams:
-    scenario: str = "seeded"   # seeded | healthy
+    scenario: str = "seeded"   # seeded, or any name in app.simulation.catalog.CATALOG
     seed: int = 7
     minutes: int = 360
     rollback_minute: int | None = None
@@ -53,10 +57,10 @@ class PipelineParams:
         if self.scenario == "seeded":
             base = seeded_memory_leak_scenario(self.seed, self.rollback_minute)
             return dataclasses.replace(base, minutes=self.minutes)
-        if self.scenario == "healthy":
-            if self.rollback_minute is not None:
-                raise ValueError("rollback_minute applies only to the seeded scenario")
-            return Scenario(name="healthy", seed=self.seed, minutes=self.minutes)
+        if self.rollback_minute is not None:
+            raise ValueError("rollback_minute applies only to the seeded scenario")
+        if self.scenario in CATALOG:
+            return build_scenario(self.scenario, self.seed, self.minutes)
         raise ValueError(f"unknown scenario {self.scenario!r}")
 
 
@@ -152,6 +156,15 @@ def run_pipeline(session: Session, params: PipelineParams, data_dir: Path) -> Pi
     return run_scenario(session, params.build(), data_dir, dataclasses.asdict(params))
 
 
+def detect_ml(result: SimulationResult) -> list[MLAnomaly]:
+    """Learned detectors (Isolation Forest + GRU); empty when disabled or models are missing."""
+    detector = load_detector() if ml_enabled() else None
+    if detector is None:
+        return []
+    topo = result.scenario.topology
+    return detector.detect({c: (topo.node_of(c), result.epochs, result.metrics[c]) for c in topo.cell_ids})
+
+
 def run_scenario(session: Session, scenario: Scenario, data_dir: Path,
                  params: dict[str, object] | None = None, *, correlate_flag: bool = True) -> PipelineOutcome:
     """Runs the full pipeline for any scenario (used by the API, tests and the agent).
@@ -179,6 +192,8 @@ def run_scenario(session: Session, scenario: Scenario, data_dir: Path,
 
     series = series_from_simulation(result)
     anomalies: list[MetricAnomaly] = detect_anomalies(series)
+    ml_anomalies = detect_ml(result)
+    anomalies = corroborate(anomalies, ml_anomalies)
     events = events_from_simulation(result)
     incidents = correlate(anomalies, events, calls["anomalies"], series_lookup(series)) if correlate_flag else []
 
@@ -202,6 +217,11 @@ def run_scenario(session: Session, scenario: Scenario, data_dir: Path,
             node_id=a.node_id, start_epoch=a.start_epoch, end_epoch=a.end_epoch, value=a.value,
             baseline=a.baseline, severity=a.severity, anomaly_score=a.anomaly_score,
             points=a.points, detectors=list(a.detectors), related_metrics=list(a.related_metrics)))
+    for m in ml_anomalies:
+        session.add(MLAnomalyRecord(
+            anomaly_id=prefix + m.anomaly_id, run_id=run.id, detector=m.detector, cell_id=m.cell_id,
+            node_id=m.node_id, start_epoch=m.start_epoch, end_epoch=m.end_epoch, points=m.points,
+            anomaly_score=m.anomaly_score, top_metrics=list(m.top_metrics)))
     session.flush()
 
     incident_ids: list[str] = []

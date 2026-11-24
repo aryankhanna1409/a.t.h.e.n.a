@@ -1,0 +1,4 @@
+# Training only (scripts/train_ml.py). The API runs the trained models without PyTorch.
+torch>=2.2
+scikit-learn>=1.4
+joblib>=1.3

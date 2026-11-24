@@ -54,6 +54,22 @@ class Anomaly(Base):
     related_metrics: Mapped[list[Any]]
 
 
+class MLAnomalyRecord(Base):
+    """Episode flagged by a learned detector (Isolation Forest or GRU) on one cell."""
+
+    __tablename__ = "ml_anomalies"
+    anomaly_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="CASCADE"), index=True)
+    detector: Mapped[str] = mapped_column(String(24))
+    cell_id: Mapped[str] = mapped_column(String(32), index=True)
+    node_id: Mapped[str] = mapped_column(String(32))
+    start_epoch: Mapped[int] = mapped_column(BigInteger, index=True)
+    end_epoch: Mapped[int] = mapped_column(BigInteger)
+    points: Mapped[int] = mapped_column(Integer)
+    anomaly_score: Mapped[float] = mapped_column(Float)
+    top_metrics: Mapped[list[Any]]
+
+
 class CallAnalysisRun(Base):
     __tablename__ = "call_analysis_runs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

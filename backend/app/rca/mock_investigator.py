@@ -284,12 +284,12 @@ def _remediation(cause: str, deployment: dict[str, Any] | None,
     if cause == "security_attack":
         return ([{"priority": 1, "action": "Apply rate limiting / blocklist for the attacking sources",
                   "rationale": "Reduces attack traffic reaching the gateway.", "risk_class": "REQUIRES_APPROVAL",
-                  "agent_tool": None}, monitor],
+                  "agent_tool": "block_attack_sources"}, monitor],
                 ["security event rate falls to background level", "active_users and CPU return to baseline"])
     if cause == "configuration_change":
         return ([{"priority": 1, "action": "Revert the most recent neighbour/handover configuration change",
                   "rationale": "Handover and setup failures began with the change.",
-                  "risk_class": "REQUIRES_APPROVAL", "agent_tool": None}, monitor],
+                  "risk_class": "REQUIRES_APPROVAL", "agent_tool": "revert_config_change"}, monitor],
                 ["handover_failure_rate returns below 2%", "call_setup_success_rate returns above 99%"])
     return ([{"priority": 1, "action": "Dispatch field/transport engineering to inspect the affected cells",
               "rationale": "No software trigger was identified.", "risk_class": "READ_ONLY",

@@ -139,27 +139,44 @@ def _production_anomaly(run: AgentRun, history: list[AgentActionRecord]) -> Plan
     if container is None:
         return PlannedAction("ANALYZE", "inspect_container", {},
                              "Check the deployment registry of the affected gateway nodes.")
-    if rca.result.get("root_cause_type") != "deployment_regression":
-        return _closing(history, f"RCA leading hypothesis is {rca.result.get('root_cause_type')}; no automated "
-                                 "remediation is defined for it. Report recommendations for humans.")
-    candidates = [d for d in container.result.get("deployments", [])
-                  if d["status"] == "active" and d["preceded_incident"]]
-    rollback = _last(history, "rollback_deployment")
-    if rollback is None:
-        if not candidates:
-            return _closing(history, "No active deployment preceded the incident; nothing to roll back.")
-        d = candidates[0]
-        return PlannedAction("ACT", "rollback_deployment", {"deployment_id": d["deployment_id"]},
-                             f"RCA attributes the incident to {d['service']} {d['to_version']} on {d['node_id']} "
-                             f"(confidence {rca.result.get('confidence', 0):.0%}). Roll back to {d['from_version']} "
-                             "(simulated). Production rollback is HIGH_RISK: approval and admin execution required.")
+    cause = rca.result.get("root_cause_type")
+    confidence = rca.result.get("confidence", 0)
+    if cause == "security_attack":
+        remedy = _last(history, "block_attack_sources")
+        if remedy is None:
+            return PlannedAction("ACT", "block_attack_sources", {"incident_id": incident_id},
+                                 f"RCA attributes the incident to a volumetric attack (confidence {confidence:.0%}). "
+                                 "Block the attacking source IPs at the gateway edge (simulated). "
+                                 "Firewall changes require approval.")
+    elif cause == "configuration_change":
+        remedy = _last(history, "revert_config_change")
+        if remedy is None:
+            return PlannedAction("ACT", "revert_config_change", {"incident_id": incident_id},
+                                 f"RCA attributes the incident to a configuration change (confidence {confidence:.0%}). "
+                                 "Revert it to the last known-good configuration (simulated). Requires approval.")
+    elif cause == "deployment_regression":
+        candidates = [d for d in container.result.get("deployments", [])
+                      if d["status"] == "active" and d["preceded_incident"]]
+        remedy = _last(history, "rollback_deployment")
+        if remedy is None:
+            if not candidates:
+                return _closing(history, "No active deployment preceded the incident; nothing to roll back.")
+            d = candidates[0]
+            return PlannedAction("ACT", "rollback_deployment", {"deployment_id": d["deployment_id"]},
+                                 f"RCA attributes the incident to {d['service']} {d['to_version']} on {d['node_id']} "
+                                 f"(confidence {confidence:.0%}). Roll back to {d['from_version']} "
+                                 "(simulated). Production rollback is HIGH_RISK: approval and admin execution required.")
+    else:
+        return _closing(history, f"RCA leading hypothesis is {cause}; no automated remediation is defined for it "
+                                 "(it needs field or capacity work). Report recommendations for humans.")
+    rollback = remedy
     if rollback.status in ("denied", "failed", "blocked"):
-        return _closing(history, f"Rollback was {rollback.status}; the incident stays open with the RCA "
+        return _closing(history, f"Remediation was {rollback.status}; the incident stays open with the RCA "
                                  "recommendation for human action.")
     verify_run = rollback.result.get("verification_run_id")
     if not _done(history, "inspect_metrics", run_id=verify_run):
         return PlannedAction("VERIFY", "inspect_metrics", {"incident_id": incident_id, "run_id": verify_run},
-                             "Compare post-rollback KPIs with the pre-incident baseline.")
+                             "Compare post-remediation KPIs with the pre-incident baseline.")
     verified = bool(_last(history, "inspect_metrics", run_id=verify_run).result.get("recovered"))  # type: ignore[union-attr]
     if verified and not _last(history, "close_incident"):
         return PlannedAction("CLOSE", "close_incident", {"incident_id": incident_id},

@@ -59,6 +59,23 @@ class Anomaly(ApiModel):
         return iso(self.start_epoch)
 
 
+class MLAnomaly(ApiModel):
+    anomaly_id: str
+    detector: str
+    cell_id: str
+    node_id: str
+    start_epoch: int
+    end_epoch: int
+    points: int
+    anomaly_score: float
+    top_metrics: list[str]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def timestamp(self) -> str | None:
+        return iso(self.start_epoch)
+
+
 class IncidentEvent(ApiModel):
     epoch: int
     type: str

@@ -43,7 +43,8 @@ Rules:
   hypotheses. Never present an inference or hypothesis as an established fact.
 - Correlation is not causation: confidence must reflect remaining uncertainty and may not exceed 0.95.
 - Recommend actions with an honest risk class (READ_ONLY, LOW_RISK, REQUIRES_APPROVAL, HIGH_RISK); a
-  production rollback is HIGH_RISK. Name an agent tool only if one fits (e.g. rollback_deployment).
+  production rollback is HIGH_RISK. Name an agent tool only if one fits (rollback_deployment, block_attack_sources,
+  revert_config_change).
 - Do not reveal private reasoning; give concise evidence and decision summaries.
 - When done, reply with exactly one JSON object and no other text, matching this JSON schema:
 """

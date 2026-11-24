@@ -2,7 +2,8 @@
 
 import type {
   AgentRun, AgentStatus, Anomaly, AuditEntry, CallAnomaly, CallStatistics, Health, Incident,
-  IncidentSummary, MetricsResponse, NetworkOverview, Page, ReportSummary, RootCauseAnalysis, SecurityFinding,
+  IncidentSummary, MetricsResponse, MLAnomaly, MLModels, NetworkOverview, Notification, Page, PipelineRunResponse,
+  ReportSummary, RootCauseAnalysis, SecurityFinding,
 } from "../types/api";
 
 const TOKEN_KEY = "athena.token";
@@ -61,7 +62,12 @@ export const api = {
   rca: (id: string) => request<RootCauseAnalysis>(`/api/incidents/${encodeURIComponent(id)}/rca`),
   reports: (incidentId?: string) => request<ReportSummary[]>(`/api/reports${query({ incident_id: incidentId })}`),
   generateReport: (incidentId: string) => post<ReportSummary>("/api/reports/generate", { incident_id: incidentId }),
-  reportHtml: (reportId: string) => request<string>(`/api/reports/${encodeURIComponent(reportId)}?format=html`),
+  reportHtml: (reportId: string, format: "html" | "brief_html" = "html") =>
+    request<string>(`/api/reports/${encodeURIComponent(reportId)}?format=${format}`),
+  mlAnomalies: () => request<MLAnomaly[]>("/api/network/ml-anomalies"),
+  mlModels: () => request<MLModels>("/api/network/ml-models"),
+  notifications: () => request<Notification[]>("/api/notifications"),
+  runScenario: (scenario: string, seed: number) => post<PipelineRunResponse>("/api/pipeline/run", { scenario, seed }),
   agentStatus: () => request<AgentStatus>("/api/agent/status"),
   agentRuns: () => request<AgentRun[]>("/api/agent/runs"),
   startAgent: (scenario: string, incidentId?: string) =>

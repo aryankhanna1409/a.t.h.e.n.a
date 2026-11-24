@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { tokenStore } from "./services/api";
 import { AgentPage } from "./pages/Agent";
+import { AlertsPage } from "./pages/Alerts";
 import { AnomaliesPage } from "./pages/Anomalies";
 import { AuditPage } from "./pages/Audit";
 import { CallAnalyticsPage } from "./pages/CallAnalytics";
@@ -31,6 +32,7 @@ export function App() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="agent" element={<AgentPage />} />
         <Route path="security" element={<SecurityPage />} />
+        <Route path="alerts" element={<AlertsPage />} />
         <Route path="audit" element={<AuditPage />} />
       </Route>
     </Routes>

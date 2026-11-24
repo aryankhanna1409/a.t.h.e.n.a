@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ErrorMessage, Loading, Panel, SeverityBadge, pct } from "../components/common";
 import { KpiCard } from "../components/KpiCard";
+import { ScenarioLauncher } from "../components/ScenarioLauncher";
 import { TimeSeriesChart } from "../components/TimeSeriesChart";
 import { useApi } from "../hooks/useApi";
 import { api } from "../services/api";
@@ -19,7 +20,7 @@ export function DashboardPage() {
   const latency = useApi(() => api.metrics("latency_ms"), []);
   const anomalies = useApi(() => api.anomalies({ metric: "latency_ms" }), []);
 
-  if (overview.error) return <ErrorMessage error={overview.error} />;
+  if (overview.error) return <div className="space-y-4"><ScenarioLauncher /><ErrorMessage error={overview.error} /></div>;
   if (!overview.data) return <Loading />;
   const o = overview.data;
   const affected = new Set(top?.affected_cells ?? []);
@@ -28,6 +29,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <ScenarioLauncher />
       <div className="grid gap-4 md:grid-cols-3">
         <Panel title="Is the network healthy?">
           <div className={`text-5xl font-bold ${o.health_score >= 80 ? "text-sev-ok" : o.health_score >= 50 ? "text-sev-medium" : "text-sev-critical"}`}

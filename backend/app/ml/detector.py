@@ -69,7 +69,7 @@ class MLDetector:
         """Raw score / threshold per minute for each detector (NaN where not scored)."""
         std = standardise(cell_matrix(metrics))
         n = len(std)
-        out = {d: np.full(n, np.nan) for d in DETECTORS}
+        out: dict[str, np.ndarray] = {d: np.full(n, np.nan) for d in DETECTORS}
         contrib = np.zeros((n, len(FEATURES)))
         if n > CALIBRATION_MINUTES:
             res = residuals(std)[CALIBRATION_MINUTES:]
@@ -128,7 +128,7 @@ def load_detector(model_dir: Path = MODEL_DIR) -> MLDetector | None:
     if not meta_path.exists():
         return None
     try:
-        import joblib
+        import joblib  # type: ignore[import-untyped]
     except ImportError:
         return None
     meta = json.loads(meta_path.read_text())

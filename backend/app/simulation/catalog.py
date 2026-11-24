@@ -55,7 +55,10 @@ CATALOG: dict[str, CatalogEntry] = {e.name: e for e in (
 )}
 
 
-def build(name: str, seed: int, minutes: int = 360) -> Scenario:
+def build(name: str, seed: int, minutes: int = 360, intensity: float = 1.0) -> Scenario:
+    """`intensity` scales the fault (1.0 = default; 0.4 = a subtle fault that is harder to see)."""
+    from dataclasses import replace
+
     entry = CATALOG[name]
-    incidents = (entry.incident,) if entry.incident else ()
+    incidents = (replace(entry.incident, intensity=intensity),) if entry.incident else ()
     return Scenario(name=name, seed=seed, minutes=minutes, incidents=incidents)

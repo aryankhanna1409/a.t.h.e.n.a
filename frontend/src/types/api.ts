@@ -263,3 +263,24 @@ export interface Page<T> {
   offset: number;
   items: T[];
 }
+
+export interface MLAnomaly {
+  anomaly_id: string; detector: "isolation_forest" | "gru"; cell_id: string; node_id: string;
+  start_epoch: number; end_epoch: number; points: number; anomaly_score: number; top_metrics: string[];
+  timestamp: string | null;
+}
+
+export interface MLModels {
+  enabled: boolean; reason?: string; trained_at?: string; iforest_threshold?: number; gru_threshold?: number;
+  training?: { train_seeds: number[]; validation_seeds: number[]; cell_series: number; cell_minutes: number;
+               gru_hidden: number; gru_epochs: number; gru_window: number; iforest_trees: number };
+  validation_false_alarm_episodes?: Record<string, number>; validation_cell_hours?: number;
+}
+
+export interface Notification {
+  id: number; epoch: number; kind: "incident_opened" | "approval_required" | "incident_resolved";
+  channel: "slack" | "teams"; incident_id: string | null; title: string; delivered: boolean;
+  delivery_status: string; payload: Record<string, unknown>;
+}
+
+export interface PipelineRunResponse { id: number; scenario: string; incident_ids?: string[] }

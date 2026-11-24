@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/pipeline", tags=["pipeline"])
 @router.post("/run", response_model=PipelineRunSummary, status_code=status.HTTP_201_CREATED)
 def start_run(body: PipelineRunRequest, request: Request, session: SessionDep, settings: SettingsDep,
               principal: Operator) -> PipelineRunSummary:
-    params = PipelineParams(body.scenario, body.seed, body.minutes, body.rollback_minute)
+    params = PipelineParams(body.scenario, body.seed, body.minutes, body.rollback_minute, body.intensity)
     try:
         params.build().validate()
     except (ValueError, KeyError) as exc:

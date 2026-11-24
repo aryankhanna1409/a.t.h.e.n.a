@@ -20,7 +20,8 @@ WINDOW = 30
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
-    return 1.0 / (1.0 + np.exp(-np.clip(x, -60.0, 60.0)))
+    out: np.ndarray = 1.0 / (1.0 + np.exp(-np.clip(x, -60.0, 60.0)))
+    return out
 
 
 class NumpyGRU:
@@ -49,7 +50,8 @@ class NumpyGRU:
             z = _sigmoid(gi[:, hdim:2 * hdim] + gh[:, hdim:2 * hdim])
             n = np.tanh(gi[:, 2 * hdim:] + r * gh[:, 2 * hdim:])
             h = (1.0 - z) * n + z * h
-        return h @ self.w_out.T + self.b_out
+        out: np.ndarray = h @ self.w_out.T + self.b_out
+        return out
 
 
 def sliding_windows(std_matrix: np.ndarray) -> np.ndarray:

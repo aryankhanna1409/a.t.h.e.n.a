@@ -10,7 +10,7 @@ VENV_PY      := $(VENV)/bin/python
 VENV_STAMP   := $(VENV)/.requirements-installed
 SEED         ?= 42
 
-.PHONY: demo
+.PHONY: demo train evaluate
 .PHONY: frontend-test
 .PHONY: env docker-build docker-up docker-down docker-smoke
 .PHONY: help c-build c-test c-test-asan py-venv py-test py-test-asan py-typecheck call-logs network-data container-test test clean
@@ -86,6 +86,16 @@ demo: c-build py-venv
 	$(VENV_PY) scripts/demo.py
 
 # Node is not required on the host: the dashboard is checked inside node:22-alpine.
+# Retrain the learned detectors (needs requirements-ml.txt: PyTorch, scikit-learn).
+train: py-venv
+	$(VENV_PY) -m pip install --quiet -r backend/requirements-ml.txt
+	$(VENV_PY) scripts/train_ml.py
+
+# End-to-end evaluation against injected ground truth -> docs/EVALUATION.md.
+SEEDS ?= 10
+evaluate: c-build py-venv
+	$(VENV_PY) scripts/evaluate.py --seeds $(SEEDS)
+
 frontend-test:
 	docker run --rm -u "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR)/frontend":/app -w /app node:22-alpine \
 		sh -c 'npm ci --no-audit --no-fund >/dev/null && npx tsc -b --noEmit && npx vitest run && npm run build'

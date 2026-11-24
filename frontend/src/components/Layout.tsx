@@ -6,7 +6,7 @@ import { StatusDot } from "./common";
 const NAV = [
   ["/", "Dashboard"], ["/network", "Network Overview"], ["/calls", "Call Analytics"], ["/anomalies", "Anomalies"],
   ["/incidents", "Incidents"], ["/rca", "Root Cause Analysis"], ["/reports", "AI Reports"],
-  ["/agent", "DevSecOps Agent"], ["/security", "Security"], ["/audit", "Audit Log"],
+  ["/agent", "DevSecOps Agent"], ["/alerts", "Slack / Teams Alerts"], ["/security", "Security"], ["/audit", "Audit Log"],
 ] as const;
 
 export function Layout({ onLogout }: { onLogout: () => void }) {

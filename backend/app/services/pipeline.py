@@ -53,6 +53,7 @@ class PipelineParams:
     seed: int = 7
     minutes: int = 360
     rollback_minute: int | None = None
+    intensity: float = 1.0
 
     def build(self) -> Scenario:
         if self.scenario == "seeded":
@@ -61,7 +62,7 @@ class PipelineParams:
         if self.rollback_minute is not None:
             raise ValueError("rollback_minute applies only to the seeded scenario")
         if self.scenario in CATALOG:
-            return build_scenario(self.scenario, self.seed, self.minutes)
+            return build_scenario(self.scenario, self.seed, self.minutes, self.intensity)
         raise ValueError(f"unknown scenario {self.scenario!r}")
 
 

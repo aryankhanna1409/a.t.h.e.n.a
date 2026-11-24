@@ -313,7 +313,7 @@ Per point, in time order (`detectors.evaluate_series`):
   (0.5 at threshold, same mapping as the C library) and `related_metrics`
   (same-cell episodes overlapping within 15 min), plus id, cell, node,
   start/end, detectors and points.
-- Isolation Forest / DBSCAN (optional in spec §6) are not implemented.
+- Learned detectors (Isolation Forest + GRU forecaster) are in `backend/app/ml/`; see the README section "Learned detectors". DBSCAN is not implemented.
 
 ### 3.3b Correlation engine (`backend/app/analytics/correlation.py`) — implemented (M5)
 

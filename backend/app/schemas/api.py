@@ -16,6 +16,7 @@ class PipelineRunRequest(RequestModel):
     seed: int = Field(default=7, ge=0, le=2**31 - 1)
     minutes: int = Field(default=360, ge=60, le=1440)
     rollback_minute: int | None = Field(default=None, ge=1, le=1439)
+    intensity: float = Field(default=1.0, ge=0.1, le=3.0, description="fault strength (catalog scenarios)")
 
 
 class PipelineRunSummary(ApiModel):

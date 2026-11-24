@@ -70,10 +70,10 @@ class Api:
         return r.json()
 
 
-def evaluate_run(api: Api, name: str, seed: int) -> dict[str, Any]:
+def evaluate_run(api: Api, name: str, seed: int, intensity: float = 1.0) -> dict[str, Any]:
     entry = CATALOG[name]
-    truth = simulate(build(name, seed)).ground_truth
-    run = api("POST", "/api/pipeline/run", "operator", {"scenario": name, "seed": seed})
+    truth = simulate(build(name, seed, intensity=intensity)).ground_truth
+    run = api("POST", "/api/pipeline/run", "operator", {"scenario": name, "seed": seed, "intensity": intensity})
     rid = run["id"]
     anomalies = api("GET", "/api/network/anomalies", "viewer", params={"run_id": rid, "limit": 1000})
     ml = api("GET", "/api/network/ml-anomalies", "viewer", params={"run_id": rid, "limit": 1000})
@@ -198,35 +198,89 @@ def markdown(summary: dict[str, Any], seeds: int, seconds: float) -> str:
                      f"{d(md['isolation_forest'])} / {d(md['gru'])} | {p['rca_correct']}/{p['detected']} | "
                      f"{p['expected_cause']} | {p['expected_action']} ({p['agent_correct']}/{p['detected']}) | {rec} |")
     lines += ["", "Delay is measured from the moment the fault starts to the first anomaly episode on an "
-              "affected cell. Slow faults such as the memory leak ramp up gradually, so every detector needs "
-              "longer to see them. A negative delay would mean a false alarm before the fault; none occurred.", ""]
+              "affected cell, in whole minutes. Slow faults such as the memory leak ramp up gradually, so every "
+              "detector needs longer to see them; the Isolation Forest is slowest there because it compares each "
+              "minute with its own recent trend, which drifts up with the leak.", ""]
     return "\n".join(lines)
+
+
+def subtle_markdown(result: dict[str, Any]) -> str:
+    t, per = result["total"], result["per_scenario"]
+
+    def pct(a: int, b: int) -> str:
+        return f"{a}/{b} ({100 * a / b:.0f}%)" if b else "-"
+
+    lines = ["## Subtle faults (stress test)", "",
+             f"The same scenarios with every fault injected at {result['intensity']:.0%} of its normal strength. "
+             "This is where the system starts to miss things, and it is the more honest picture of how it "
+             "would behave on real traffic.", "",
+             "| Scenario | Detected | Caught by stat / IF / GRU | RCA correct | Right action | Recovered |",
+             "|---|---|---|---|---|---|"]
+    for name, p in per.items():
+        r = p["recall"]
+        rec = f"{p['recovered']}/{p['remediated']}" if p["remediated"] else "-"
+        lines.append(f"| {name} | {p['detected']}/{p['runs']} | {r['statistical']} / {r['isolation_forest']} / "
+                     f"{r['gru']} | {p['rca_correct']}/{p['detected']} | {p['agent_correct']}/{p['detected']} | {rec} |")
+    quiet = [n for n, p in per.items() if p["detected"] < p["runs"] and max(p["recall"].values()) == p["runs"]]
+    if quiet:
+        lines += ["", f"Missed incidents ({', '.join(quiet)}): the detectors did flag anomalies on the affected "
+                  "cells, but none reached the severity the correlation engine requires before it opens an "
+                  "incident. That bar is what keeps healthy traffic at zero false incidents; lowering it is "
+                  "the trade-off between sensitivity and alert fatigue."]
+    lines += ["", f"Overall: detected {pct(t['detected'], t['fault_runs'])}, RCA correct "
+              f"{pct(t['rca_correct'], t['fault_runs'])}, detector recall statistical "
+              f"{pct(t['recall']['statistical'], t['fault_runs'])}, Isolation Forest "
+              f"{pct(t['recall']['isolation_forest'], t['fault_runs'])}, GRU {pct(t['recall']['gru'], t['fault_runs'])}.", ""]
+    return "\n".join(lines)
+
+
+CAVEATS = """## Caveats
+
+- All data is synthetic. The simulator, the faults and the detectors were developed together, so full-strength
+  faults are clearly separable; the subtle-fault pass is the better guide to real-world behaviour.
+- The RCA in this evaluation uses the deterministic mock provider, which reasons from the correlation engine's
+  evidence. With NVIDIA NIM (or OpenAI / Anthropic) the investigation is model-driven and results will vary.
+- Remediations are simulated: the network is re-simulated with the fault stopped at the action time, and
+  recovery is checked against the pre-incident baseline.
+"""
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--first-seed", type=int, default=101)
+    ap.add_argument("--intensity", type=float, default=1.0,
+                    help="fault strength; also runs a 'subtle' pass at --subtle when > 0")
+    ap.add_argument("--subtle", type=float, default=0.4, help="intensity of the subtle-fault pass (0 = skip)")
     ap.add_argument("--out", type=Path, default=ROOT / "docs" / "EVALUATION.md")
     args = ap.parse_args()
     t0 = time.time()
-    workdir = Path(tempfile.mkdtemp(prefix="athena-eval-"))
-    rows: list[dict[str, Any]] = []
-    try:
-        api = Api(workdir)
-        for name in CATALOG:
-            for seed in range(args.first_seed, args.first_seed + args.seeds):
-                row = evaluate_run(api, name, seed)
-                rows.append(row)
-                print(f"{name:18s} seed {seed}: " + ", ".join(f"{k}={v}" for k, v in row.items()
-                                                             if k not in ("scenario", "seed")), flush=True)
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
-    summary = summarise(rows)
+    passes = [("standard", args.intensity)] + ([("subtle", args.subtle)] if args.subtle > 0 else [])
+    results: dict[str, Any] = {}
+    for label, intensity in passes:
+        workdir = Path(tempfile.mkdtemp(prefix="athena-eval-"))
+        rows: list[dict[str, Any]] = []
+        try:
+            api = Api(workdir)
+            for name in CATALOG:
+                if label == "subtle" and name == "healthy":
+                    continue  # false alarms are measured once, in the standard pass
+                for seed in range(args.first_seed, args.first_seed + args.seeds):
+                    row = evaluate_run(api, name, seed, intensity)
+                    rows.append(row)
+                    print(f"[{label}] {name:18s} seed {seed}: " + ", ".join(
+                        f"{k}={v}" for k, v in row.items() if k not in ("scenario", "seed")), flush=True)
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
+        results[label] = {"intensity": intensity, "rows": rows, **summarise(rows)}
     (ROOT / "reports").mkdir(exist_ok=True)
-    (ROOT / "reports" / "evaluation.json").write_text(json.dumps({"rows": rows, **summary}, indent=2))
-    args.out.write_text(markdown(summary, args.seeds, time.time() - t0))
-    print(json.dumps(summary["total"], indent=2))
+    (ROOT / "reports" / "evaluation.json").write_text(json.dumps(results["standard"] | {"passes": results}, indent=2))
+    text = markdown(results["standard"], args.seeds, time.time() - t0)
+    if "subtle" in results:
+        text += "\n" + subtle_markdown(results["subtle"])
+    text += "\n" + CAVEATS
+    args.out.write_text(text)
+    print(json.dumps({k: v["total"] for k, v in results.items()}, indent=2))
     return 0
 
 

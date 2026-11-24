@@ -6,6 +6,8 @@ simulator's model or incident code.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import csv
 from collections import defaultdict
 from datetime import datetime
@@ -48,9 +50,17 @@ def series_from_csv(path: Path) -> list[MetricSeries]:
 
 
 def events_from_simulation(result: SimulationResult) -> list[OperationalEvent]:
-    return [OperationalEvent.make(e.epoch, EventType(e.kind.value), e.source, e.severity.value,
-                                  e.message, e.node_id, e.cell_id, e.attributes)
-            for e in result.events]
+    """Normalised events. Two identical events in the same second (e.g. the same attacker
+    sending two SYN floods) would hash to the same id, so repeats get a #n suffix."""
+    out: list[OperationalEvent] = []
+    seen: dict[str, int] = {}
+    for e in result.events:
+        event = OperationalEvent.make(e.epoch, EventType(e.kind.value), e.source, e.severity.value,
+                                      e.message, e.node_id, e.cell_id, e.attributes)
+        n = seen.get(event.event_id, 0)
+        seen[event.event_id] = n + 1
+        out.append(replace(event, event_id=f"{event.event_id}-{n}") if n else event)
+    return out
 
 
 def series_lookup(series: list[MetricSeries]) -> dict[tuple[str, str], tuple[np.ndarray, np.ndarray]]:

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics import detect_anomalies, series_from_simulation
 from app.analytics.correlation import Incident, correlate
-from app.analytics.engine import MetricAnomaly
+from app.analytics.engine import MetricAnomaly, iso
 from app.analytics.sources import events_from_simulation, series_lookup
 from app.models import (
     Anomaly,
@@ -35,6 +35,7 @@ from app.models import (
     OperationalEventRecord,
     PipelineRun,
 )
+from app.notify import notify
 from app.ml.detector import MLAnomaly, corroborate, load_detector, ml_enabled
 from app.simulation import Scenario, seeded_memory_leak_scenario, simulate
 from app.simulation.catalog import CATALOG
@@ -232,6 +233,13 @@ def run_scenario(session: Session, scenario: Scenario, data_dir: Path,
             _store_incident(session, run.id, incident, incident_id, prefix,
                             {a.cell_id: a.node_id for a in anomalies})
             incident_ids.append(incident_id)
+            top = incident.suspected_causes[0].cause_type if incident.suspected_causes else "unknown"
+            notify(session, "incident_opened", incident_id,
+                   f"{incident.severity} incident {incident_id} opened",
+                   f"{len(incident.affected_cells)} cell(s) degraded; leading hypothesis: {top.replace('_', ' ')}.",
+                   {"Cells": ", ".join(incident.affected_cells), "Severity": incident.severity,
+                    "Since": iso(incident.start_epoch), "Confidence": f"{incident.confidence:.0%}"},
+                   f"/incidents/{incident_id}", "Open incident")
 
     run.status = "completed"
     run.finished_epoch = int(time.time())

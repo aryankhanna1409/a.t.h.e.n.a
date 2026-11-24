@@ -524,6 +524,12 @@ def close_incident(ctx: AgentContext, args: IncidentArgs) -> dict[str, Any]:
     ctx.session.add(IncidentEventRecord(incident_id=incident.incident_id, epoch=now, type="incident_resolved",
                                         description="Recovery verified after remediation; incident resolved",
                                         reference_id=ctx.run.run_id, actor=f"agent:{ctx.run.run_id}"))
+    from app.notify import notify
+    notify(ctx.session, "incident_resolved", incident.incident_id, f"Incident {incident.incident_id} resolved",
+           "Remediation applied and recovery verified against the pre-incident baseline.",
+           {"Severity": incident.severity, "Root cause": (incident.top_cause_type or "unknown").replace("_", " "),
+            "Agent run": ctx.run.run_id},
+           f"/incidents/{incident.incident_id}", "View incident")
     return {"incident_id": incident.incident_id, "status": "resolved"}
 
 

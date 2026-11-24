@@ -30,3 +30,7 @@ __all__ = [
     "IncidentEventRecord", "IncidentRecord", "MLAnomalyRecord", "NetworkMetric", "OperationalEventRecord", "PipelineRun",
     "RecommendationRecord", "ReportRecord", "RootCauseAnalysisRecord", "SecurityFindingRecord",
 ]
+
+from app.notify import Notification  # noqa: E402  (registers the notifications table)
+
+__all__ += ["Notification"]

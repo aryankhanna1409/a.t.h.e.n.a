@@ -137,6 +137,13 @@ def _propose(deps: AgentDeps, run: AgentRun, planned: PlannedAction, sequence: i
                tool=planned.tool, reason=decision.reason)
     elif decision.decision is Decision.NEEDS_APPROVAL:
         action.status = "awaiting_approval"
+        from app.notify import notify
+        notify(deps.session, "approval_required", run.incident_id,
+               f"Approval needed: {planned.tool.replace('_', ' ')} ({tool.risk.value})",
+               planned.rationale,
+               {"Incident": run.incident_id or "-", "Agent run": run.run_id, "Risk": tool.risk.value,
+                "Action": action.action_id},
+               "/agent", "Review and approve")
     return action
 
 

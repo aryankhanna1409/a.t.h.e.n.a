@@ -14,6 +14,7 @@ from app.api.common import MAX_PAGE
 from app.api.deps import Operator, SessionDep, Viewer
 from app.api.incidents import INCIDENT_ID
 from app.models import IncidentRecord, ReportRecord, RootCauseAnalysisRecord
+from app.reporting.brief import build_brief, render_brief_html, render_brief_markdown
 from app.reporting.builder import build_report
 from app.reporting.render import render_html, render_markdown
 from app.schemas.common import RequestModel, iso
@@ -32,7 +33,7 @@ class GenerateReportRequest(RequestModel):
 def _summary(r: ReportRecord) -> dict[str, Any]:
     return {"report_id": r.report_id, "incident_id": r.incident_id, "rca_id": r.rca_id,
             "created_at": iso(r.created_epoch), "created_by": r.created_by,
-            "formats": ["json", "markdown", "html"]}
+            "formats": ["json", "markdown", "html", "brief", "brief_html"]}
 
 
 @router.post("/generate", status_code=status.HTTP_201_CREATED)
@@ -67,12 +68,26 @@ def list_reports(session: SessionDep, _: Viewer, incident_id: str | None = Query
                                                                 ReportRecord.report_id.desc()).limit(limit))]
 
 
+def _actions_taken(session: SessionDep, incident_id: str) -> list[str]:
+    """Remediation tools that actually ran for this incident."""
+    from app.models import AgentActionRecord, AgentRun
+    rows = session.scalars(select(AgentActionRecord.tool).join(
+        AgentRun, AgentRun.run_id == AgentActionRecord.run_id).where(
+        AgentRun.incident_id == incident_id, AgentActionRecord.status == "succeeded"))
+    return sorted(set(rows))
+
+
 @router.get("/{report_id}")
 def get_report(session: SessionDep, _: Viewer, report_id: str = Path(..., pattern=REPORT_ID),
-               format: str = Query("json", pattern="^(json|markdown|html)$")) -> Response:
+               format: str = Query("json", pattern="^(json|markdown|html|brief|brief_html)$")) -> Response:
     record = session.get(ReportRecord, report_id)
     if record is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"report {report_id} not found")
+    if format in ("brief", "brief_html"):
+        brief = build_brief(record.payload, _actions_taken(session, record.incident_id))
+        if format == "brief":
+            return Response(render_brief_markdown(brief), media_type="text/markdown; charset=utf-8")
+        return Response(render_brief_html(brief), media_type="text/html; charset=utf-8", headers=HTML_HEADERS)
     if format == "markdown":
         return Response(record.markdown, media_type="text/markdown; charset=utf-8")
     if format == "html":

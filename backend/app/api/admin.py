@@ -53,3 +53,21 @@ def audit_verify(session: SessionDep, _: Admin) -> ChainVerificationResponse:
     result = verify_chain(session)
     return ChainVerificationResponse(valid=result.valid, rows=result.rows,
                                      first_invalid_id=result.first_invalid_id, reason=result.reason)
+
+
+@router.get("/api/notifications")
+def notifications(session: SessionDep, _: Viewer, incident_id: str | None = Query(None, max_length=32),
+                  channel: str | None = Query(None, pattern="^(slack|teams)$"),
+                  limit: int = Query(100, ge=1, le=MAX_PAGE)) -> list[dict[str, object]]:
+    """Slack / Teams alerts in the outbox (simulated unless a webhook URL is configured)."""
+    from app.notify import Notification
+
+    query = select(Notification)
+    if incident_id:
+        query = query.where(Notification.incident_id == incident_id)
+    if channel:
+        query = query.where(Notification.channel == channel)
+    rows = session.scalars(query.order_by(Notification.epoch.desc(), Notification.id.desc()).limit(limit))
+    return [{"id": n.id, "epoch": n.epoch, "kind": n.kind, "channel": n.channel, "incident_id": n.incident_id,
+             "title": n.title, "delivered": n.delivered, "delivery_status": n.delivery_status, "payload": n.payload}
+            for n in rows]

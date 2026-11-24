@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Incident brief {{ b.incident_id }}</title>
+<style>body{font:15px/1.55 Georgia,serif;max-width:720px;margin:40px auto;padding:0 20px;color:#111}
+h1{font-size:24px;margin-bottom:4px}h2{font-size:16px;margin:22px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.meta{color:#444}.note{color:#555;font-size:13px;margin-top:28px;border-top:1px solid #ccc;padding-top:8px}</style>
+</head><body>
+<h1>Incident brief: {{ b.incident_id }}</h1>
+<p class="meta"><strong>{{ b.headline }}</strong> · Severity: {{ b.severity }}<br>Status: {{ b.status }}</p>
+<h2>What happened</h2><p>{{ b.what_happened }}</p>
+<h2>Who was affected</h2><p>{{ b.who }}</p>
+<h2>Why it happened</h2><p>{{ b.why }}</p>
+<h2>What we did</h2><ul>{% for item in b.what_we_did %}<li>{{ item }}</li>{% endfor %}</ul>
+<h2>Next steps</h2><ul>{% for item in b.next_steps %}<li>{{ item }}</li>{% endfor %}</ul>
+<p class="note">Technical report: {{ b.report_id }}. {{ b.data_notice }}</p>
+</body></html>

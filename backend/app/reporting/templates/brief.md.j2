@@ -1,0 +1,26 @@
+# Incident brief: {{ b.incident_id }}
+
+**{{ b.headline }}** · Severity: {{ b.severity }}
+
+**Status:** {{ b.status }}
+
+## What happened
+{{ b.what_happened }}
+
+## Who was affected
+{{ b.who }}
+
+## Why it happened
+{{ b.why }}
+
+## What we did
+{% for item in b.what_we_did %}
+- {{ item }}
+{% endfor %}
+
+## Next steps
+{% for item in b.next_steps %}
+- {{ item }}
+{% endfor %}
+
+_Technical report: {{ b.report_id }}. {{ b.data_notice }}_

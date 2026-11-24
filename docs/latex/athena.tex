@@ -1,0 +1,164 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage[T1]{fontenc}\usepackage{lmodern}
+\usepackage{graphicx,booktabs,tabularx,array,tikz,enumitem,microtype}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\usetikzlibrary{positioning}
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{9pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\begin{document}
+\begin{center}
+{\LARGE\bfseries A.T.H.E.N.A.}\\[2pt]
+{\large Agentic Telemetry, Healing \& Network Assurance}\\[5pt]
+Aryan Khanna, SIT Pune \quad$\cdot$\quad Incedo Northstars Mini Project (Individual)\\
+\url{https://github.com/aryankhanna1409/a.t.h.e.n.a}
+\end{center}
+
+\section{Problem Statement}
+When a telecom network degrades, engineers piece together the cause by hand from call records, KPI counters,
+recent deployments, configuration changes and security alerts. The fix usually starts late, and the customer's
+operations team hears about it later still. ATHENA automates that loop. It analyses call logs in C, watches 17
+network KPIs per cell with statistical and learned detectors, correlates the anomalies into incidents, explains
+them with a tool-using language model, and lets an agent fix them behind a policy gate. Alerts and approvals go
+through Slack or Microsoft Teams, and every AI decision and agent action is recorded in a hash-chained audit log.
+
+All data is synthetic: a simulator generates the telemetry, call logs, deployments and security events, and
+every remediation is simulated by re-running the network model with the fault stopped.
+
+\section{System Architecture}
+\begin{center}
+\begin{tikzpicture}[node distance=3.5mm and 4mm, b/.style={draw,align=center,font=\small,minimum height=9mm,inner sep=3pt}]
+\node[b] (s) {Simulator\\(9 fault types)};
+\node[b,right=of s] (c) {C call-log\\library};
+\node[b,right=of c] (d) {Statistical +\\ML detectors};
+\node[b,right=of d] (k) {Correlation\\engine};
+\node[b,right=of k] (r) {LLM root-cause\\analysis};
+\node[b,below=of r] (p) {Report +\\client brief};
+\node[b,left=of p] (a) {DevSecOps agent\\(policy gate)};
+\node[b,left=of a] (h) {Approval via\\Slack / Teams};
+\node[b,left=of h] (v) {Verify recovery,\\close incident};
+\draw[->] (s)--(c); \draw[->] (c)--(d); \draw[->] (d)--(k); \draw[->] (k)--(r); \draw[->] (r)--(p); \draw[->] (p)--(a); \draw[<->] (a)--(h); \draw[->] (h)--(v);
+\end{tikzpicture}
+\end{center}
+Everything runs behind a FastAPI REST API with token authentication and four roles (viewer, operator, approver,
+admin), with PostgreSQL and Redis for storage (SQLite offline) and a React and TypeScript dashboard.
+The language model is served through NVIDIA NIM, and OpenAI or Anthropic can be plugged in instead without code
+changes. A deterministic mock provider is used for the demo, the tests and the evaluation.
+
+\subsection*{Technology stack and mapping to requirements}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}LL@{}}
+\toprule
+Requirement & Technologies & Where in the code\\\midrule
+1. Call-log analysis with AI RCA & C11, CMake, ASan/UBSan, Python ctypes, LLM via NVIDIA NIM (OpenAI / Anthropic optional) & \texttt{c-library/}, \texttt{backend/call\_analyzer/}, \texttt{app/rca/}\\
+2. AI report on network counters & NumPy, scikit-learn (Isolation Forest), PyTorch (GRU, training only), Jinja2 & \texttt{app/analytics/}, \texttt{app/ml/}, \texttt{app/reporting/}\\
+3. Autonomous DevSecOps agent & Python state machine, policy engine, role-based approvals, Slack Block Kit, Teams Adaptive Cards & \texttt{app/agents/}, \texttt{app/notify.py}\\
+Platform and operations & FastAPI, PostgreSQL, Redis, Alembic, React, TypeScript, Docker Compose, Prometheus, Grafana, Jenkins, pytest & \texttt{backend/app/api/}, \texttt{frontend/}, \texttt{deploy/}, \texttt{Jenkinsfile}\\
+\bottomrule
+\end{tabularx}
+
+\section{Implementation of the Objectives}
+\subsection{C library for call-log analysis with AI root-cause investigation}
+\texttt{libcallanalyzer} is written in C11 and tested under AddressSanitizer and UndefinedBehaviorSanitizer.
+It reads call detail records, computes success, drop and setup-failure rates for each cell, and flags cells that
+stand out from their peers. Python calls it through ctypes. Its results are one of the evidence sources the
+root-cause engine queries: the language model investigates with read-only tools (metrics, incident timeline,
+deployments, security events, call statistics), every fact in its answer must cite the tool call it came from,
+and alternative explanations are scored and rejected explicitly. Answers that fail validation are discarded,
+never invented.
+
+\subsection{AI report on network counter analytics and anomalies}
+Two kinds of detectors run on every cell.
+\begin{itemize}
+\item \textbf{Statistical} (per KPI): z-score over a moving window, time-aware EWMA, static thresholds and rate
+of change. They explain \emph{which} KPI moved and by how much.
+\item \textbf{Learned} (all 17 KPIs of a cell together): an Isolation Forest (200 trees) on each minute's
+deviation from its 60-minute trend, and a GRU (32 hidden units) that forecasts the next minute from the
+previous 30 and reports the KPIs with the largest forecast error. Both are trained only on healthy traffic:
+40 simulated networks, about 173,000 cell-minutes. Thresholds sit at the 99.9th percentile of scores on 15
+separate held-out healthy networks. The GRU is trained in PyTorch and replayed at runtime in NumPy, so the
+server needs no PyTorch.
+\end{itemize}
+Anomalies are correlated with deployments, configuration changes and security events into incidents. Each
+incident gets a technical report (JSON, Markdown, HTML) and a plain-English client brief for the customer's
+operations manager, built from the same numbers.
+
+\subsection{Autonomous DevSecOps agent}
+The agent observes the incident, requests a root-cause analysis, inspects the deployment registry and chooses
+the remediation from the verdict: a deployment regression is rolled back (high risk: approval plus admin), an
+attack is stopped by blocking every source IP the IDS saw, and a bad configuration change is reverted (both need
+approval). Radio, transport and capacity faults have no automated fix, so the agent reports recommendations for
+the field and capacity teams instead. Approval requests are posted to Slack and Teams. Executing an action before
+approval is rejected with HTTP 409. After acting, the agent compares the KPIs with the pre-incident baseline and
+only closes the incident if recovery is verified. It can also run fully autonomously within the same policy.
+
+\section{Walkthrough: a DDoS attack}
+A SYN flood is injected against the gateway serving CELL-106. The detectors flag the cell within a minute, the
+correlation engine links the anomalies with over a thousand IDS events, and the RCA concludes a security attack
+with 75\% confidence. The agent proposes blocking the attacking sources; an approver approves it from the alert,
+an operator executes it, recovery is verified and the incident is closed.
+
+\begin{figure}[ht]\centering
+\includegraphics[width=.325\linewidth]{incident.png}\hfill
+\includegraphics[width=.325\linewidth]{ml.png}\hfill
+\includegraphics[width=.325\linewidth]{rca.png}\\[3pt]
+\includegraphics[width=.325\linewidth]{agent.png}\hfill
+\includegraphics[width=.325\linewidth]{alerts.png}\hfill
+\includegraphics[width=.325\linewidth,height=.203\linewidth]{brief.png}
+\caption{Top: incident timeline, learned-detector panel, root-cause verdict. Bottom: agent actions after
+approval, Slack and Teams alerts, client brief.}
+\end{figure}
+
+\section{Evaluation}
+\texttt{make evaluate} runs every scenario through the real API against ground truth from the simulator:
+pipeline, incident, RCA, agent, approval, remediation and verification. Nine fault scenarios were run with ten
+seeds each, plus ten healthy networks for false alarms. A second pass injects every fault at 40\% strength.
+
+\begin{tabularx}{\linewidth}{@{}Xcc@{}}
+\toprule
+Metric & Full-strength faults & Subtle faults (40\%)\\\midrule
+Faults detected (incident on the right cells) & 90/90 (100\%) & 80/90 (89\%)\\
+Root cause correct (top-1) & 90/90 (100\%) & 79/90 (88\%)\\
+Automated fixes that restored the KPIs & 40/40 (100\%) & 30/30 (100\%)\\
+False incidents on healthy traffic & 0 in 600 cell-hours & --\\
+Detector recall: statistical / Isolation Forest / GRU & 100 / 100 / 100\% & 100 / 89 / 100\%\\
+\bottomrule
+\end{tabularx}
+
+\medskip
+Most faults are detected within one minute. The slow memory leak takes about 8 minutes for the statistical
+detectors, 10 for the GRU and 30 for the Isolation Forest. In the subtle pass the weak memory leak was flagged by
+the detectors but never reached the severity needed to open an incident; that bar is what keeps healthy traffic
+at zero false incidents, so lowering it trades alert fatigue for sensitivity.
+The backend has 374 automated tests, and the C library passes its suite under the sanitizers.
+
+\section{Operations and CI/CD}
+\begin{itemize}
+\item \textbf{Observability:} Prometheus scrapes \texttt{/metrics}, which exports HTTP metrics and
+network-state gauges (incidents, anomaly episodes per detector, per-cell KPIs, alerts); a provisioned Grafana
+dashboard shows them.
+\item \textbf{Jenkins:} builds and sanitizer-tests the C library, runs the type check, backend and frontend
+tests and the demo, then an evaluation gate that fails the build if detection falls below 95\%, RCA below 90\%,
+recovery below 95\%, or any false incident appears. On \texttt{main} it builds, pushes and deploys the images.
+\end{itemize}
+
+\section{Limitations and Future Work}
+\begin{itemize}
+\item The data is synthetic, and the detectors were developed with the simulator they are evaluated on. The
+subtle-fault pass is the better guide; training on anonymised operator telemetry is the next step.
+\item Remediations are simulated. A real deployment would call Kubernetes, Argo or the firewall API behind the
+same policy gate.
+\item The evaluation uses the deterministic mock provider; results with NVIDIA NIM will vary and need a scored
+live evaluation.
+\end{itemize}
+
+\section{Running the Project}
+\texttt{make demo} runs the full flow offline in seconds. \texttt{docker compose up} starts the API, dashboard,
+Prometheus and Grafana; the dashboard's \emph{Inject a fault} control runs any scenario live.
+\texttt{make train} retrains the detectors and \texttt{make evaluate} reproduces the numbers above. Setting
+\texttt{LLM\_PROVIDER=nim} with an NVIDIA API key switches to a real language model; \texttt{openai} or
+\texttt{anthropic} can be used instead with the matching key.
+\end{document}

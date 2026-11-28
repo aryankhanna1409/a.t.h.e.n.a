@@ -1,5 +1,7 @@
 <div align="center">
 
+<picture><source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" /><img src="assets/banner.svg" width="100%" alt="A.T.H.E.N.A.: Agentic Telemetry, Healing and Network Assurance" /></picture>
+
 # A.T.H.E.N.A.
 
 **Agentic Telemetry, Healing & Network Assurance**
@@ -460,3 +462,5 @@ The C library independently flags exactly the four affected cells.
 ---
 
 Built by [Aryan Khanna](https://github.com/aryankhanna1409) for the Incedo Northstars FDE program.
+
+<picture><source media="(prefers-color-scheme: light)" srcset="assets/footer-light.svg" /><img src="assets/footer.svg" width="100%" alt="A.T.H.E.N.A., part of Aryan Khanna's portfolio" /></picture>

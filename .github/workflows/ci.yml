@@ -1,0 +1,49 @@
+name: CI
+
+# Each job runs a Makefile target, so a failure can be reproduced locally with the same command.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  c-library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: make c-test
+      - name: Build and test with ASan + UBSan
+        run: make c-test-asan
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python tests
+        run: make py-test
+      - name: Type check
+        run: make py-typecheck
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npx tsc -b --noEmit
+      - name: Tests
+        run: npx vitest run
+      - name: Build
+        run: npm run build

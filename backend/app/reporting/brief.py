@@ -1,6 +1,6 @@
 """One-page client brief: the incident report rewritten for a non-technical reader.
 
-A forward-deployed engineer hands this to the client's operations manager. It
+The engineer on the account hands this to the client's operations manager. It
 answers five questions in plain language: what happened, who was affected, why,
 what we did, and what happens next. It is built from the same stored report, so
 every number matches the technical report.

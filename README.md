@@ -50,7 +50,7 @@ Full results, per-scenario delays and caveats: [docs/EVALUATION.md](docs/EVALUAT
 | **2. AI report of analytics and anomalies from network counters** | 4 statistical detectors per KPI plus an Isolation Forest and a GRU forecaster across all KPIs of a cell; correlation into incidents; a technical report (JSON / Markdown / HTML) and a plain-English client brief | `backend/app/analytics/`, `backend/app/ml/`, `backend/app/reporting/` |
 | **3. Autonomous DevSecOps agent** | Observe → analyse → act → verify → close. Picks the remediation from the RCA verdict (rollback, block attack sources, revert config, or recommend), asks for approval in Slack / Teams, verifies recovery, closes the incident | `backend/app/agents/`, `backend/app/notify.py` |
 
-## What a forward-deployed engineer gets
+## What you get
 
 - **Fault catalog:** 9 realistic failure modes (memory leak, CPU regression, DDoS, bad config push, radio
   degradation, backhaul flaps, cell overload, traffic spike, packet-loss burst) launchable from the dashboard.
@@ -466,6 +466,6 @@ The C library independently flags exactly the four affected cells.
 
 ---
 
-Built by [Aryan Khanna](https://github.com/aryankhanna1409) for the Incedo Northstars FDE program.
+Built by [Aryan Khanna](https://github.com/aryankhanna1409) as an individual mini project for an industry engineering program.
 
 <picture><source media="(prefers-color-scheme: light)" srcset="assets/footer-light.svg" /><img src="assets/footer.svg" width="100%" alt="A.T.H.E.N.A., part of Aryan Khanna's portfolio" /></picture>

@@ -14,7 +14,7 @@ them behind a policy gate: with a human approving in Slack or Teams, or fully on
 
 </div>
 
-> **A.T.H.E.N.A. is v2 of [nexus](https://github.com/aryankhanna1409/nexus).** It keeps nexus's core (C call-log
+> **A.T.H.E.N.A. is v2 of [nexus](https://github.com/aryankhanna1409/side-quests/tree/main/nexus).** It keeps nexus's core (C call-log
 > library, KPI anomaly detection, correlation, tool-driven RCA, policy-gated agent) and adds learned detectors
 > (Isolation Forest and GRU), human approval in Slack or Teams, a client brief, Grafana observability, a Jenkins
 > pipeline and a measured evaluation against injected faults.
